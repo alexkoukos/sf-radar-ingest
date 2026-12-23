@@ -15,6 +15,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -70,6 +71,26 @@ class NextDataExtractorTest {
             assertTrue(event.urlSlug() != null && !event.urlSlug().isBlank(), "urlSlug must not be blank");
             assertTrue(event.startsAt() != null, "startsAt must not be null");
         }
+    }
+
+    @Test
+    void findsTheScriptTagWhateverOtherAttributesItCarries() {
+        List<String> openTags = List.of(
+            "<script id=\"__NEXT_DATA__\" type=\"application/json\">",
+            "<script id=\"__NEXT_DATA__\" type=\"application/json\" crossorigin=\"anonymous\">",
+            "<script nonce=\"abc\" type=\"application/json\" id=\"__NEXT_DATA__\">");
+        for (String openTag : openTags) {
+            JsonNode nextData = new NextDataExtractor(new ObjectMapper())
+                .extract("<script>var a = 1;</script>" + openTag + "{\"page\":\"/sf\"}</script>");
+            assertEquals("/sf", nextData.path("page").asText(), openTag);
+        }
+    }
+
+    @Test
+    void stillReportsAStructuralBreakWhenTheTagIsGone() {
+        NextDataExtractor extractor = new NextDataExtractor(new ObjectMapper());
+        assertThrows(NextDataShapeException.class,
+            () -> extractor.extract("<script id=\"other\">{}</script><p>__NEXT_DATA__</p>"));
     }
 
     private RawEvent findByApiId(List<RawEvent> events, String apiId) {
