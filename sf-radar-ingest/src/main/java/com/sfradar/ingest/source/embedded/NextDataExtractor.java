@@ -3,8 +3,11 @@ package com.sfradar.ingest.source.embedded;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /**
- * Locates and parses the {@code <script id="__NEXT_DATA__" type="application/json">}
+ * Locates and parses the {@code <script id="__NEXT_DATA__">}
  * tag that Luma's Next.js pages embed on every page render (discover pages,
  * community calendar pages, event pages all use it). This is a standard,
  * single self-contained JSON document - not React Server Component streaming
@@ -15,7 +18,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  */
 public final class NextDataExtractor {
 
-    private static final String SCRIPT_OPEN_MARKER = "<script id=\"__NEXT_DATA__\" type=\"application/json\">";
+    /** Matches on the id alone: Next.js adds other attributes (crossorigin, nonce) depending on Luma's config. */
+    private static final Pattern SCRIPT_OPEN_TAG = Pattern.compile("<script(?=\\s)[^>]*\\sid=\"__NEXT_DATA__\"[^>]*>");
     private static final String SCRIPT_CLOSE_MARKER = "</script>";
 
     private final ObjectMapper objectMapper;
@@ -25,8 +29,8 @@ public final class NextDataExtractor {
     }
 
     public JsonNode extract(String html) {
-        int start = html.indexOf(SCRIPT_OPEN_MARKER);
-        if (start == -1) {
+        Matcher openTag = SCRIPT_OPEN_TAG.matcher(html);
+        if (!openTag.find()) {
             if (html.contains("self.__next_f.push")) {
                 throw new NextDataShapeException(
                     "__NEXT_DATA__ script tag not found, but self.__next_f.push chunks are present - "
@@ -38,7 +42,7 @@ public final class NextDataExtractor {
                 "__NEXT_DATA__ script tag not found - Luma's page structure has likely changed "
                     + "(the tag itself is gone, not just a field inside it)");
         }
-        int contentStart = start + SCRIPT_OPEN_MARKER.length();
+        int contentStart = openTag.end();
         int contentEnd = html.indexOf(SCRIPT_CLOSE_MARKER, contentStart);
         if (contentEnd == -1) {
             throw new NextDataShapeException(
