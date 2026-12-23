@@ -63,6 +63,20 @@ class LumaFeedRefTest {
     }
 
     @Test
+    void identifiesCalendarFeedOnCalendarIdPagesThatHaveNoDataWrapper() throws Exception {
+        JsonNode nextData = mapper.readTree("""
+            {"props":{"pageProps":{"initialData":{
+                "calendar":{"api_id":"cal-abc123"},"featured_items":[]
+            }}}}
+            """);
+
+        LumaFeedRef ref = LumaFeedRef.fromNextData(nextData).orElseThrow();
+
+        assertEquals(LumaFeedRef.Kind.CALENDAR, ref.kind());
+        assertEquals("cal-abc123", ref.id());
+    }
+
+    @Test
     void returnsEmptyWhenNoFeedIdIsPresent() throws Exception {
         JsonNode nextData = mapper.readTree("""
             {"props":{"pageProps":{"initialData":{"kind":"event","data":{}}}}}
