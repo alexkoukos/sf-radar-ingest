@@ -21,7 +21,8 @@ import java.util.Optional;
  * <p>{@code initialData.kind} is {@code "discover-place"} on
  * {@code luma.com/<city>} and {@code "calendar"} on community calendar
  * pages; the id sits at {@code data.place.api_id} or
- * {@code data.calendar.api_id}. {@link #fromNextData} returns empty rather
+ * {@code data.calendar.api_id}, or directly at {@code calendar.api_id} on
+ * {@code luma.com/calendar/<id>} pages. {@link #fromNextData} returns empty rather
  * than throwing when it can't find either - a page we can't paginate still
  * contributes its embedded first screen.
  */
@@ -33,10 +34,10 @@ public record LumaFeedRef(Kind kind, String id) {
     }
 
     public static Optional<LumaFeedRef> fromNextData(JsonNode nextData) {
-        JsonNode data = nextData
-            .path("props").path("pageProps").path("initialData").path("data");
-        String kind = text(nextData
-            .path("props").path("pageProps").path("initialData").path("kind"));
+        JsonNode initialData = nextData.path("props").path("pageProps").path("initialData");
+        // luma.com/calendar/<id> pages have no "data" wrapper and no "kind".
+        JsonNode data = initialData.has("data") ? initialData.path("data") : initialData;
+        String kind = text(initialData.path("kind"));
 
         String placeId = text(data.path("place").path("api_id"));
         String calendarId = text(data.path("calendar").path("api_id"));
