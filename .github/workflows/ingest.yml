@@ -5,6 +5,10 @@ on:
     - cron: "0 */6 * * *"
   workflow_dispatch: {}
 
+permissions:
+  contents: read
+  issues: write
+
 jobs:
   ingest:
     runs-on: ubuntu-latest
@@ -34,3 +38,32 @@ jobs:
           SFRADAR_DB_USER: ${{ secrets.SFRADAR_DB_USER }}
           SFRADAR_DB_PASSWORD: ${{ secrets.SFRADAR_DB_PASSWORD }}
         run: java -jar target/sf-radar-ingest.jar
+
+      # The dashboard hides events not seen for 24 hours, so four failed runs
+      # in a row empty the site. The issue notifies the owner on the first one.
+      - name: Report failure in an issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create ingest-failure --force --description "Opened and closed by ingest.yml"
+          issue=$(gh issue list --label ingest-failure --state open --json number --jq '.[0].number // empty')
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --label ingest-failure --title "Ingest is failing" \
+              --body "Failed run: $RUN_URL. The site goes empty 24 hours after the last successful run."
+          fi
+
+      - name: Close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          issue=$(gh issue list --label ingest-failure --state open --json number --jq '.[0].number // empty')
+          if [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "Working again: $RUN_URL"
+          fi

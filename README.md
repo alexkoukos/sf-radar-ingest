@@ -190,7 +190,7 @@ Sort is score first, start time as the tiebreaker, nothing else. No keyword filt
 
 ## Deployment
 
-- **`.github/workflows/ingest.yml`**: cron every 6 hours plus manual `workflow_dispatch`. Runs the Java job against production Supabase over the Supavisor *session pooler* connection string rather than a direct connection, since GitHub-hosted runners commonly lack reliable IPv6 egress.
+- **`.github/workflows/ingest.yml`**: cron every 6 hours plus manual `workflow_dispatch`. Runs the Java job against production Supabase over the Supavisor *session pooler* connection string rather than a direct connection, since GitHub-hosted runners commonly lack reliable IPv6 egress. A failed run opens an `ingest-failure` issue (or comments on the open one), and the next successful run closes it.
 - **`.github/workflows/keepalive.yml`**: a separate daily cron doing one plain `curl` GET against PostgREST with the anon key. Deliberately decoupled from `ingest.yml`, because Supabase's free tier auto-pauses a database after 7 days idle, and a broken parser failing silently should never be able to also pause the database out from under the last good data.
 - **Vercel**: static Vite build, auto-deploy on push.
 
