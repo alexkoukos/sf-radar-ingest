@@ -7,6 +7,7 @@ import com.sfradar.ingest.model.ScoredEvent;
 import com.sfradar.ingest.run.RunSummary;
 import com.sfradar.ingest.run.TargetOutcome;
 import com.sfradar.ingest.source.RawEvent;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -35,6 +36,17 @@ class PostgresEventStoreTest {
 
     @Container
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
+
+    /** The container is shared by the whole class, so rows from one test would otherwise show up in the next. */
+    @BeforeEach
+    void emptyTables() throws SQLException {
+        try (Connection connection = newConnection()) {
+            new PostgresEventStore(connection).ensureSchema();
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("TRUNCATE events, ingestion_runs");
+            }
+        }
+    }
 
     @Test
     void upsertInsertsAQueryableRow() throws SQLException {
